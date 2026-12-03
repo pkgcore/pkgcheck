@@ -216,8 +216,11 @@ class ProfilesRepoSource(RepoSource):
             for x in restrict:
                 paths[pjoin(self.repo.location, os.path.dirname(x))].append(os.path.basename(x))
             for root, files in sorted(paths.items()):
+                # --commits also passes files removed from a profile that is kept
+                if not (files := {f for f in files if os.path.exists(pjoin(root, f))}):
+                    continue
                 try:
-                    yield Profile(ProfileNode(root), set(files))
+                    yield Profile(ProfileNode(root), files)
                 except ProfileError:
                     # probably a removed profile directory
                     continue
