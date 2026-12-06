@@ -44,6 +44,9 @@ class ArchesArgs(arghparse.CommaSeparatedNegations):
         arches = frozenset(arches)
         setattr(namespace, self.dest, arches)
         namespace.arches = arches
+        # Config loading can resolve the stable default before the repo options.
+        if arches:
+            namespace.stable_arches = arches
 
 
 class ArchesAddon(base.Addon):
