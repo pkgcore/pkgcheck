@@ -329,6 +329,23 @@ class TestPkgcheckScanParseConfigArgs:
         self.user_config = str(tmp_path / "user-config")
         self.config = str(tmp_path / "custom-config")
 
+    def test_repo_config_arches_match_command_line(self):
+        with open(pjoin(self.repo.location, "profiles", "arch.list"), "w") as f:
+            f.write("amd64\narm64\nx86\n")
+        with open(pjoin(self.repo.location, "profiles", "arches.desc"), "w") as f:
+            f.write("amd64 stable\narm64 stable\nx86 stable\n")
+        explicit = self.parser.parse_args([*self.args, "--arches=amd64,arm64"])
+
+        with open(pjoin(self.repo.location, "metadata", "pkgcheck.conf"), "w") as f:
+            f.write("[DEFAULT]\narches=amd64,arm64\n")
+        configured = self.parser.parse_args(self.args)
+
+        assert explicit.arches == configured.arches == {"amd64", "arm64"}
+        assert explicit.stable_arches == configured.stable_arches == {"amd64", "arm64"}
+
+        overridden = self.parser.parse_args([*self.args, "--arches=x86"])
+        assert overridden.arches == overridden.stable_arches == {"x86"}
+
     def test_config_precedence(self):
         configs = [self.system_config, self.user_config]
         with patch("pkgcheck.cli.ConfigFileParser.default_configs", configs):
