@@ -493,6 +493,25 @@ class TestPkgcheckScan:
             for arg in ("latest", "latest:KeywordsCheck", "latest:UnknownKeywords"):
                 assert not list(self.scan(self.scan_args + args + [opt, arg]))
 
+    def test_filter_latest_single_pkg_source(self, make_repo, tmp_path):
+        # repo-level checks whose source yields individual packages, e.g. AcctCheck,
+        # must filter old versions instead of failing on package sets
+        repo = make_repo(repo_id="gentoo", arches=["amd64"])
+        repo.create_profiles([Profile("stub", "amd64", defaults=['ARCH="amd64"'])])
+        os.makedirs(os.path.join(repo.location, "metadata"), exist_ok=True)
+        with open(os.path.join(repo.location, "metadata", "qa-policy.conf"), "w") as f:
+            f.write("[user-group-ids]\nuid-range = 100-500\ngid-range = 100-500\n")
+        repo.create_ebuild("acct-user/alice-0", ACCT_USER_ID="999")
+        repo.create_ebuild("acct-user/alice-1", ACCT_USER_ID="200")
+
+        # results for old pkgs will be shown by default
+        args = ["-r", repo.location, "-c", "AcctCheck"]
+        results = list(self.scan(self.scan_args + args))
+        assert [x.version for x in results] == ["0"]
+
+        # but are ignored when running using the 'latest' filter
+        assert not list(self.scan(self.scan_args + args + ["--filter", "latest"]))
+
     def test_scan_restrictions(self, repo):
         # create two ebuilds with bad EAPIs
         repo.create_ebuild("cat/pkg-0", eapi="-1")

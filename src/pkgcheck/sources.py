@@ -123,24 +123,37 @@ class LatestPkgsFilter:
     """Flag the latest non-VCS and VCS slots for filtering package sets."""
 
     def __init__(self, source_iter):
-        self._source_iter = source_iter
+        self._source_iter = iter(source_iter)
+        self._items = None
 
     def __iter__(self):
         return self
 
     def __next__(self):
-        pkgs = next(self._source_iter)
-        selected_pkgs = {}
-
-        # determine the latest non-VCS and VCS pkgs for each slot
-        for pkg in pkgs:
-            if pkg.live:
-                selected_pkgs[f"vcs-{pkg.slot}"] = pkg
+        if self._items is None:
+            first = next(self._source_iter)
+            source_iter = itertools.chain([first], self._source_iter)
+            if isinstance(first, (list, tuple)):
+                self._items = self._iter_pkg_sets(source_iter)
             else:
-                selected_pkgs[pkg.slot] = pkg
+                # some repo-level sources yield individual packages instead of sets
+                self._items = LatestVersionsFilter(source_iter)
+        return next(self._items)
 
-        selected_pkgs = set(selected_pkgs.values())
-        return [FilteredPkg(pkg=pkg) if pkg not in selected_pkgs else pkg for pkg in pkgs]
+    @staticmethod
+    def _iter_pkg_sets(source_iter):
+        for pkgs in source_iter:
+            selected_pkgs = {}
+
+            # determine the latest non-VCS and VCS pkgs for each slot
+            for pkg in pkgs:
+                if pkg.live:
+                    selected_pkgs[f"vcs-{pkg.slot}"] = pkg
+                else:
+                    selected_pkgs[pkg.slot] = pkg
+
+            selected_pkgs = set(selected_pkgs.values())
+            yield [FilteredPkg(pkg=pkg) if pkg not in selected_pkgs else pkg for pkg in pkgs]
 
 
 class FilteredRepoSource(RepoSource):
